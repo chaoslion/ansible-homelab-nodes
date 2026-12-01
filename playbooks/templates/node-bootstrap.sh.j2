@@ -28,10 +28,10 @@ EOF
 {% if vars_host_homelab_nodes_hosts__config.config.bootstrap is not none %}
 {{ vars_host_homelab_nodes_hosts__config.config.bootstrap }}
 {%- endif %}
+date +%s > "/home/${HOMELAB_ADMIN_NAME}/HOMELAB-ID"
+chown "${HOMELAB_ADMIN_NAME}:${HOMELAB_ADMIN_NAME}" "/home/${HOMELAB_ADMIN_NAME}/HOMELAB-ID"
 {% if inventory_hostname not in groups.group_homelab_nodes_hosts_virt %}
 systemctl reboot
 {% else %}
 touch /etc/cloud/cloud-init.disabled
 {% endif %}
-date +%s > "/home/${HOMELAB_ADMIN_NAME}/HOMELAB-ID"
-chown "${HOMELAB_ADMIN_NAME}:${HOMELAB_ADMIN_NAME}" "/home/${HOMELAB_ADMIN_NAME}/HOMELAB-ID"
