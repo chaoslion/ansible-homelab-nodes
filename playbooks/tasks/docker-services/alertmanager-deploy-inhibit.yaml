@@ -10,7 +10,7 @@
     block: |
       inhibit_rules:
       {% if alertmanager_deploy_inhibit_include_default %}
-        - source_matchers: ['alertname = "CommonJobDown"']
+        - source_matchers: ['alertname = "CommonJobNoTargets"']
           target_matchers: ['alertname = "CommonInstanceDown"']
           equal: [job]
         - source_matchers: ['alertname = "CommonInstanceDown"']

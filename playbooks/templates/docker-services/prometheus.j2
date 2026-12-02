@@ -123,13 +123,13 @@
 {%- for job_name in jobs %}
 {%- set _ = clauses.append('absent(up{job="' ~ job_name ~ '"})') %}
 {%- endfor %}
-alert: "CommonJobDown"
+alert: "CommonJobNoTargets"
 expr: '{{ clauses | join(" or ") }}'
 for: "15m"
 labels:
   severity: critical
 annotations:
-  description: "Scrape job has no reachable targets."
+  description: "Scrape job has no targets."
   summary: "{% raw %}{{ $labels.job }}{% endraw %}"
 {% endmacro %}
 
