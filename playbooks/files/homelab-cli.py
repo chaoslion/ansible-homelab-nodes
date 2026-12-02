@@ -89,121 +89,6 @@ class StatsSnapshot(NamedTuple):
     timestamps: dict[str, float]
 
 
-class WireguardPeerStats(NamedTuple):
-    handshake: float
-    tx: int
-    rx: int
-
-
-class WireguardStats(NamedTuple):
-    key: str
-    peers: dict[str, WireguardPeerStats]
-
-
-class WireguardCollector(prometheus_client.registry.Collector):
-    @typing.override
-    def collect(self):
-        try:
-            result = subprocess.run(
-                ["wg", "show", "all", "dump"],
-                check=True,
-                capture_output=True,
-            )
-        except FileNotFoundError:
-            return
-
-        interfaces: dict[str, WireguardStats] = {}
-        current_interface: str | None = None
-        current_time = datetime.datetime.now(datetime.UTC)
-        for line in result.stdout.decode().splitlines():
-            values = line.split()
-            if len(values) == 5:
-                current_interface = values[0]
-                interfaces.update(
-                    {current_interface: WireguardStats(key=values[2], peers={})}
-                )
-            elif len(values) == 9:
-                if current_interface is None:
-                    raise ValueError("wg error: current_interface is undefined")
-                handshake = float(
-                    values[5],
-                )
-                handshake_time_diff = (
-                    (current_time.timestamp() - handshake) if handshake else -1
-                )
-
-                interfaces[current_interface].peers.update(
-                    {
-                        values[1]: WireguardPeerStats(
-                            handshake=handshake_time_diff,
-                            tx=int(
-                                values[7],
-                            ),
-                            rx=int(values[6]),
-                        )
-                    }
-                )
-            else:
-                raise ValueError(f"wg error: unexpected line: {line}")
-
-            prom_wg_handshake = prometheus_client.metrics_core.GaugeMetricFamily(
-                "homelab_nodes_wireguard_peer_handshake_seconds",
-                "Homelab Nodes Wireguard Peer Last Handshake Age Seconds",
-                labels=[
-                    "name",
-                    "interface",
-                    "peer",
-                ],
-            )
-            prom_wg_tx = prometheus_client.metrics_core.CounterMetricFamily(
-                "homelab_nodes_wireguard_peer_tx_bytes_total",
-                "Homelab Nodes Wireguard Peer Transmitted Bytes Total",
-                labels=[
-                    "name",
-                    "interface",
-                    "peer",
-                ],
-            )
-            prom_wg_rx = prometheus_client.metrics_core.CounterMetricFamily(
-                "homelab_nodes_wireguard_peer_rx_bytes_total",
-                "Homelab Nodes Wireguard Peer Received Bytes Total",
-                labels=[
-                    "name",
-                    "interface",
-                    "peer",
-                ],
-            )
-            for wg_name, wg_stats in interfaces.items():
-                for wg_peer_key, wg_peer_stats in wg_stats.peers.items():
-                    prom_wg_handshake.add_metric(
-                        labels=[
-                            wg_name,
-                            wg_stats.key,
-                            wg_peer_key,
-                        ],
-                        value=wg_peer_stats.handshake,
-                    )
-                    prom_wg_tx.add_metric(
-                        labels=[
-                            wg_name,
-                            wg_stats.key,
-                            wg_peer_key,
-                        ],
-                        value=wg_peer_stats.tx,
-                    )
-                    prom_wg_rx.add_metric(
-                        labels=[
-                            wg_name,
-                            wg_stats.key,
-                            wg_peer_key,
-                        ],
-                        value=wg_peer_stats.rx,
-                    )
-            yield prom_wg_handshake
-            yield prom_wg_tx
-            yield prom_wg_rx
-
-
 class StatsSnapshotCollector(prometheus_client.registry.Collector):
     def __init__(self, stats: StatsSnapshot):
         super().__init__()
@@ -531,7 +416,7 @@ def command_metrics_worker(
             )
         except Exception:
             # never let an unexpected error silently kill the worker thread,
-            # the http servers would keep serving a stale/empty snapshot
+            # the http server would keep serving a stale/empty snapshot
             failures += 1
             logger.exception(
                 f"unexpected error collecting project snapshot ({failures}/{METRICS_WORKER_MAX_FAILURES})"
@@ -578,24 +463,16 @@ def command_metrics(
         thread_stats,
     ]
 
-    # two registries
     stats_registry = prometheus_client.CollectorRegistry()
     stats_registry.register(StatsSnapshotCollector(stats_snapshot))
 
-    wireguard_registry = prometheus_client.CollectorRegistry()
-    wireguard_registry.register(WireguardCollector())
-
-    servers = []
-    for index, registry in enumerate([stats_registry, wireguard_registry]):
-        server_port_instance = server_port + index
-        server, thread = prometheus_client.start_http_server(
-            server_port_instance,
-            server_bind,
-            registry=registry,
-        )
-        logger.debug(f"metrics server started on port {server_port}")
-        servers.append(server)
-        threads.append(thread)
+    server, thread = prometheus_client.start_http_server(
+        server_port,
+        server_bind,
+        registry=stats_registry,
+    )
+    logger.debug(f"metrics server started on port {server_port}")
+    threads.append(thread)
 
     thread_stats.start()
 
@@ -612,11 +489,10 @@ def command_metrics(
         __terminate,
     )
     # the worker only returns on terminate or when it gave up; in both cases
-    # tear down the http servers so the process exits instead of serving a
+    # tear down the http server so the process exits instead of serving a
     # stale snapshot forever
     thread_stats.join()
-    for server in servers:
-        server.shutdown()
+    server.shutdown()
     for thread in threads:
         thread.join()
     if not terminate.is_set():
