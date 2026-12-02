@@ -106,9 +106,6 @@ class Service(NodeProjectService[ServiceParamsModel]):
                     "GITEA__oauth2_client__ENABLE_AUTO_REGISTRATION": "true",
                     "GITEA__oauth2_client__OPENID_CONNECT_SCOPES": "openid profile email",
                     "GITEA__oauth2_client__USERNAME": "nickname",
-                    "GITEA__openid__ENABLE_OPENID_SIGNIN": "false",
-                    "GITEA__openid__ENABLE_OPENID_SIGNUP": "true",
-                    "GITEA__openid__WHITELISTED_URIS": f"{self._params.openid}",
                 }
             )
         super().customize()
