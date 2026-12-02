@@ -16,7 +16,7 @@ from . import NodeProjectService
 
 
 class ServiceParamsModel(NodeProjectServiceParamsModel):
-    openid: NetworkUrl | None = None
+    openid: bool = False
     postgres: NetworkAddress
     ssh_externa_port: int | None = None
     ssh_domain: str
@@ -99,7 +99,7 @@ class Service(NodeProjectService[ServiceParamsModel]):
             }
         )
 
-        if self._params.openid is not None:
+        if self._params.openid:
             self._compose.common.environment.update(
                 {
                     "GITEA__oauth2_client__ACCOUNT_LINKING": "auto",
