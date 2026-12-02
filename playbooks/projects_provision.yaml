@@ -19,8 +19,8 @@
 
       - name: Create Compose Configuration
         ansible.builtin.template:
-            src: project-docker-compose.yaml.j2
-            dest: "{{ vars_host_homelab_nodes_projects__workspace }}/docker-compose.yaml"
+            src: project-compose.yaml.j2
+            dest: "{{ vars_host_homelab_nodes_projects__workspace }}/compose.yaml"
             mode: "0644"
 
       - name: Include Project Role

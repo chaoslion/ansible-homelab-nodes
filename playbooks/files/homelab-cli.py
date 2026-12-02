@@ -369,7 +369,7 @@ def collect_projects(logger: logging.Logger, workspace: Path) -> dict[str, Proje
         lambda i: i.is_dir() and i.name.startswith("homelab-"),
         workspace.iterdir(),
     ):
-        compose_config = item / "docker-compose.yaml"
+        compose_config = item / "compose.yaml"
         if not compose_config.is_file():
             continue
         try:
